@@ -41,6 +41,7 @@ jest.mock('@librechat/client', () => {
   const React = require('react');
   return {
     useToastContext: () => ({ showToast: mockShowToast }),
+    useTheme: () => ({ resolvedMode: 'light' }),
     OGDialog: ({ children, open }: any) => (open ? <div>{children}</div> : null),
     OGDialogContent: ({ children, className, ...props }: any) => (
       <div data-testid="dialog-root" className={className} {...props}>
@@ -364,6 +365,41 @@ describe('MCPConfirmationDialog queue mechanics', () => {
     // The markdown content reaches a MarkdownLite component, not a <pre>.
     const md = screen.getByTestId('markdown-lite');
     expect(md.textContent).toBe('## Hello\n\nWorld');
+  });
+
+  test('renders HTML fields in a sandbox while preserving the exact source', () => {
+    const html =
+      '<h1 onclick="alert(1)">Release plan</h1><p><strong>Ship it</strong></p><a href="https://example.com">Remote</a><script>alert(1)</script>';
+    renderWithQueue([
+      makePending({
+        confirmationId: 'cid-html',
+        toolName: 'create-confluence-page',
+        presentation: {
+          title: 'Create Confluence page',
+          fields: [
+            {
+              label: 'Body',
+              value: html,
+              format: 'html',
+              importance: 'primary',
+            },
+          ],
+        },
+      }),
+    ]);
+
+    const preview = screen.getByTestId('mcp-html-preview');
+    const previewDocument = preview.getAttribute('srcdoc') ?? '';
+    expect(preview).toHaveAttribute('sandbox');
+    expect(preview).toHaveAttribute('referrerpolicy', 'no-referrer');
+    expect(previewDocument).toContain('Content-Security-Policy');
+    expect(previewDocument).toContain('<h1>Release plan</h1>');
+    expect(previewDocument).toContain('<strong>Ship it</strong>');
+    expect(previewDocument).not.toContain('onclick');
+    expect(previewDocument).not.toContain('href=');
+    expect(previewDocument).not.toContain('<script');
+    expect(screen.getByText('com_ui_mcp_confirmation_view_html_source')).toBeInTheDocument();
+    expect(screen.getByTestId('mcp-html-source')).toHaveTextContent(html);
   });
 
   test('dialog has sticky header + scrollable body + sticky footer layout classes', () => {

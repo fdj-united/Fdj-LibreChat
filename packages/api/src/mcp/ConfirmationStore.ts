@@ -439,10 +439,10 @@ export async function __resetConfirmationStoreForTests(): Promise<void> {
 export const CONFIRMATION_ENVELOPE_INSTRUCTION_PREFIX = 'STOP. Do NOT';
 
 /**
- * Hint format for a single presentation field; matches the gateway's
- * `PresentationFormat` enum. Unknown values fall back to "text" client-side.
+ * Hint format supported by the confirmation client. Gateways should emit one
+ * of these values; unknown values fall back to "text" client-side.
  */
-export type PresentationFormat = 'text' | 'code' | 'json' | 'markdown';
+export type PresentationFormat = 'text' | 'code' | 'json' | 'markdown' | 'html';
 
 /** Whether to show in the at-a-glance summary or under "show details". */
 export type PresentationImportance = 'primary' | 'detail';
@@ -544,6 +544,7 @@ const KNOWN_FORMATS: ReadonlySet<PresentationFormat> = new Set([
   'code',
   'json',
   'markdown',
+  'html',
 ]);
 const KNOWN_IMPORTANCES: ReadonlySet<PresentationImportance> = new Set(['primary', 'detail']);
 

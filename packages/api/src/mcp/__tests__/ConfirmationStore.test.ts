@@ -520,6 +520,28 @@ describe('parseConfirmationEnvelope', () => {
       expect(env?.presentation?.fields[0].importance).toBeUndefined();
     });
 
+    it('preserves the explicit HTML presentation format', () => {
+      const env = parseConfirmationEnvelope(
+        envelopeWith({
+          fields: [
+            {
+              label: 'Body',
+              value: '<h1>Release plan</h1>',
+              format: 'html',
+              importance: 'primary',
+            },
+          ],
+        }),
+      );
+
+      expect(env?.presentation?.fields[0]).toEqual({
+        label: 'Body',
+        value: '<h1>Release plan</h1>',
+        format: 'html',
+        importance: 'primary',
+      });
+    });
+
     it('preserves complex JSON values intact', () => {
       const env = parseConfirmationEnvelope(
         envelopeWith({

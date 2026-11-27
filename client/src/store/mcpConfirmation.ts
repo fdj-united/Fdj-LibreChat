@@ -1,6 +1,6 @@
 import { atom } from 'recoil';
 
-export type PresentationFormat = 'text' | 'code' | 'json' | 'markdown';
+export type PresentationFormat = 'text' | 'code' | 'json' | 'markdown' | 'html';
 export type PresentationImportance = 'primary' | 'detail';
 
 export interface PresentationField {

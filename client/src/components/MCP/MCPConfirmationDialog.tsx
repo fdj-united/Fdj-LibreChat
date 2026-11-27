@@ -18,6 +18,7 @@ import {
 } from '~/store/mcpConfirmation';
 import MarkdownLite from '~/components/Chat/Messages/Content/MarkdownLite';
 import { useAuthContext } from '~/hooks/AuthContext';
+import HTMLPreview from './HTMLPreview';
 import { useLocalize } from '~/hooks';
 
 type Decision = 'accept' | 'cancel';
@@ -75,9 +76,10 @@ function formatValue(v: unknown): string {
 /**
  * Render a single presentation field. The gateway's `format` hint drives
  * styling: free `text` is rendered relaxed/wrappable, `code` and identifiers
- * use mono inline, `json` and `markdown` get a fenced block. The hint is
- * advisory — we still defensively `<pre>`-wrap any object value regardless of
- * format since rendering an object inline would just print [object Object].
+ * use mono inline, `json` gets a fenced block, `markdown` uses MarkdownLite,
+ * and `html` is isolated in a sandboxed preview. The hint is advisory — we
+ * still defensively `<pre>`-wrap any object value regardless of format since
+ * rendering an object inline would just print [object Object].
  */
 function PresentationFieldRow({ field }: { field: PresentationField }) {
   const { label, value, format } = field;
@@ -85,14 +87,21 @@ function PresentationFieldRow({ field }: { field: PresentationField }) {
   // Markdown branch only takes string values; non-strings fall through to the
   // <pre> block for safety (e.g. a malformed object slipped in with format=markdown).
   const isMarkdown = format === 'markdown' && typeof value === 'string';
-  const useBlock = complex || format === 'json' || (format === 'markdown' && !isMarkdown);
+  const isHTML = format === 'html' && typeof value === 'string';
+  const useBlock =
+    complex ||
+    format === 'json' ||
+    (format === 'markdown' && !isMarkdown) ||
+    (format === 'html' && !isHTML);
 
   return (
     <div className="px-3 py-2">
       <dt className="text-xs font-semibold uppercase tracking-wide text-text-secondary">{label}</dt>
       <dd className="mt-1">
         {/* eslint-disable no-nested-ternary */}
-        {isMarkdown ? (
+        {isHTML ? (
+          <HTMLPreview html={value as string} title={label} />
+        ) : isMarkdown ? (
           <div className="max-w-none break-words text-text-primary">
             <MarkdownLite content={value as string} codeExecution={false} />
           </div>
