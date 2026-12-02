@@ -20,4 +20,6 @@ export type {
 } from './useCodeWorkspace';
 export { default as useMCPToolOptions } from './useMCPToolOptions';
 export { default as useVerifiedFilter } from './useVerifiedFilter';
+export { default as useMarketplaceSort } from './useMarketplaceSort';
+export type { MarketplaceSort } from './useMarketplaceSort';
 export * from './useApplyModelSpecAgents';

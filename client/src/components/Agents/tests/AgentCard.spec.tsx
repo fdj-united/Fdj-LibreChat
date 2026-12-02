@@ -46,6 +46,8 @@ jest.mock('~/hooks', () => ({
       com_agents_contact: 'Contact',
       com_agents_no_contact_available: 'No contact available',
       com_agents_description_card: '{{description}}',
+      com_agents_usage_count: 'Usage {{count}}',
+      com_agents_usage_description: '{{count}} conversations started in the last {{days}} days',
     };
     let translation = mockTranslations[key] || key;
 
@@ -190,6 +192,18 @@ describe('AgentCard', () => {
 
     expect(screen.getByText('Test Agent')).toBeInTheDocument();
     expect(screen.getByText('A test agent for testing purposes')).toBeInTheDocument();
+    expect(screen.getByText('Usage 0')).toBeInTheDocument();
+  });
+
+  it('shows the rolling conversation count', () => {
+    render(
+      <Wrapper>
+        <AgentCard agent={{ ...mockAgent, usage30d: 12 }} onSelect={mockOnSelect} />
+      </Wrapper>,
+    );
+
+    const usage = screen.getByText('Usage 12');
+    expect(usage).toHaveAttribute('aria-label', '12 conversations started in the last 30 days');
   });
 
   it('renders an HTML description as plain text in the card and accessible label', () => {

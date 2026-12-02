@@ -70,6 +70,8 @@ export interface IAgent extends Omit<Document, 'model'> {
   category: string;
   support_contact?: ISupportContact;
   is_promoted?: boolean;
+  /** Conversations started with this agent in the rolling marketplace window. */
+  usage30d?: number;
   /** MCP server names extracted from tools for efficient querying */
   mcpServerNames?: string[];
   /** Per-tool configuration (defer_loading, allowed_callers, run_in_background, describe_intent) */

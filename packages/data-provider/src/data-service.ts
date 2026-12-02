@@ -870,6 +870,8 @@ export const getMarketplaceAgents = (params: {
   cursor?: string;
   promoted?: 0 | 1;
   verified?: 0 | 1;
+  sort?: 'updated' | 'usage';
+  usage?: 0 | 1;
 }): Promise<ag.AgentListResponse> => {
   return request.get(
     endpoints.agents({

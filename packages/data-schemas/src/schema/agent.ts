@@ -155,6 +155,14 @@ const agentSchema: Schema<IAgent> = new Schema<IAgent>(
       default: false,
       index: true,
     },
+    /**
+     * Conversations started with this agent in the rolling marketplace window.
+     * Written by the usage refresh, not by agent edits, so it stays out of version history.
+     */
+    usage30d: {
+      type: Number,
+      default: 0,
+    },
     /** MCP server names extracted from tools for efficient querying */
     mcpServerNames: {
       type: [String],
@@ -199,6 +207,7 @@ agentSchema.index({ id: 1, tenantId: 1 }, { unique: true });
 agentSchema.index({ mcpServerNames: 1, tenantId: 1 });
 agentSchema.index({ updatedAt: -1, _id: 1 });
 agentSchema.index({ tenantId: 1, updatedAt: -1, _id: 1 });
+agentSchema.index({ tenantId: 1, usage30d: -1, _id: 1 });
 agentSchema.index({ 'edges.to': 1 });
 
 export default agentSchema;

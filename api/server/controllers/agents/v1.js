@@ -20,6 +20,7 @@ const {
   getAgentListAvatarRefreshKey,
   refreshAgentListAvatarsBeforePage,
   refreshManagedAgentListPageAvatars,
+  refreshMarketplaceAgentUsage,
   mergeAgentOcrConversion,
   sanitizeModelParameters,
   MAX_AVATAR_REFRESH_AGENTS,
@@ -1871,7 +1872,9 @@ const deleteAgentHandler = async (req, res) => {
 const getListAgentsHandler = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { category, search, limit = 100, cursor, promoted, verified } = req.query;
+    const { category, search, limit = 100, cursor, promoted, verified, sort, usage } = req.query;
+    const listSort = sort === 'usage' ? 'usage' : 'updated';
+    const includeUsage = usage === '1' || listSort === 'usage';
     let requiredPermission = req.query.requiredPermission;
     if (typeof requiredPermission === 'string') {
       requiredPermission = parseInt(requiredPermission, 10);
@@ -2016,6 +2019,17 @@ const getListAgentsHandler = async (req, res) => {
       resolveAvatarRefresh,
     );
 
+    if (includeUsage) {
+      const marketplace = req.config?.interfaceConfig?.marketplace;
+      await refreshMarketplaceAgentUsage({
+        tenantId: req.user.tenantId ?? null,
+        cache: getLogStores(CacheKeys.AGENT_USAGE),
+        refresh: db.refreshAgentUsage,
+        windowDays: marketplace?.usageWindowDays,
+        refreshMinutes: marketplace?.usageRefreshMinutes,
+      });
+    }
+
     // Use the ACL-scoped or explicitly tenant-scoped list query.
     const data = await db.getListAgentsByAccess({
       accessibleIds,
@@ -2025,6 +2039,8 @@ const getListAgentsHandler = async (req, res) => {
       after: cursor,
       includeSkillConfig: true,
       includeExecutionConfig: true,
+      sort: listSort,
+      includeUsage,
     });
 
     const agents = data?.data ?? [];
