@@ -27,6 +27,8 @@ const AgentCard: React.FC<AgentCardProps> = ({ agent, onSelect, className = '' }
   const description = useMemo(() => getPlainDescription(agent.description), [agent.description]);
   const { data: startupConfig } = useGetStartupConfig();
   const verificationEnabled = startupConfig?.interface?.marketplace?.verification !== false;
+  const usageWindowDays = startupConfig?.interface?.marketplace?.usageWindowDays ?? 30;
+  const usageCount = agent.usage30d ?? 0;
 
   const categoryLabel = useMemo(() => {
     if (!agent.category) return '';
@@ -97,6 +99,16 @@ const AgentCard: React.FC<AgentCardProps> = ({ agent, onSelect, className = '' }
               </span>
             )}
           </div>
+
+          <p
+            className="pointer-events-none absolute bottom-3 right-6 text-xs text-text-secondary"
+            aria-label={localize('com_agents_usage_description', {
+              count: usageCount,
+              days: usageWindowDays,
+            })}
+          >
+            {localize('com_agents_usage_count', { count: usageCount })}
+          </p>
 
           {/* Avatar */}
           <div className="flex-shrink-0 self-center">

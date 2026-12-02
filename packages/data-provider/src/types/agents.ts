@@ -1061,6 +1061,8 @@ export type Agent = {
   isEditable?: boolean;
   version?: number;
   category?: string;
+  /** Conversations started with this agent in the rolling marketplace window. */
+  usage30d?: number;
   support_contact?: SupportContact;
   owner_contact?: AgentOwnerContact;
   /** Per-tool configuration options (deferred loading, allowed callers, etc.) */
@@ -1171,6 +1173,10 @@ export type AgentListParams = {
   cursor?: string;
   promoted?: 0 | 1;
   verified?: 0 | 1;
+  /** `usage` orders by `usage30d`. Omitted and `updated` keep the last-updated order. */
+  sort?: 'updated' | 'usage';
+  /** `1` asks the list to refresh and return marketplace usage. */
+  usage?: 0 | 1;
 };
 
 export type AgentListResponse = {

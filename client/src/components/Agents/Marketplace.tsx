@@ -7,6 +7,7 @@ import {
   useDocumentTitle,
   useHasAccess,
   useLocalize,
+  useMarketplaceSort,
   useVerifiedFilter,
   TranslationKeys,
 } from '~/hooks';
@@ -15,6 +16,7 @@ import MarketplaceAdminSettings from './MarketplaceAdminSettings';
 import VerificationFilterToggle from './VerificationFilterToggle';
 import OpenSidebar from '~/components/Chat/Menus/OpenSidebar';
 import { SidePanelGroup } from '~/components/SidePanel';
+import MarketplaceSort from './MarketplaceSort';
 import CategoryTabs from './CategoryTabs';
 import SearchBar from './SearchBar';
 import AgentGrid from './AgentGrid';
@@ -43,6 +45,7 @@ const AgentMarketplace: React.FC<AgentMarketplaceProps> = ({ className = '' }) =
   const searchQuery = searchParams.get('q') || '';
   const verifiedOnly = searchParams.get('verified') === '1';
   const handleVerifiedFilter = useVerifiedFilter();
+  const { sort, setSort } = useMarketplaceSort();
 
   // Animation state
   type Direction = 'left' | 'right';
@@ -231,7 +234,7 @@ const AgentMarketplace: React.FC<AgentMarketplaceProps> = ({ className = '' }) =
                   <OpenSidebar />
                   <MarketplaceAdminSettings compact />
                 </div>
-                {/* Search bar + verification filter */}
+                {/* Search bar, then verified, admin settings, and sort on the next line */}
                 <div className="mx-auto flex max-w-2xl flex-wrap items-center gap-2 pb-6">
                   <SearchBar value={searchQuery} onSearch={handleSearch} />
                   <VerificationFilterToggle
@@ -240,6 +243,7 @@ const AgentMarketplace: React.FC<AgentMarketplaceProps> = ({ className = '' }) =
                   />
                   {/* TODO: Remove this once we have a better way to handle admin settings */}
                   {!isSmallScreen && <MarketplaceAdminSettings />}
+                  <MarketplaceSort className="ml-auto" sort={sort} onSort={setSort} />
                 </div>
 
                 {/* Category tabs */}
@@ -327,6 +331,7 @@ const AgentMarketplace: React.FC<AgentMarketplaceProps> = ({ className = '' }) =
                     category={displayCategory}
                     searchQuery={searchQuery}
                     verifiedOnly={verifiedOnly}
+                    sort={sort}
                     onSelectAgent={handleAgentSelect}
                     scrollElementRef={scrollContainerRef}
                   />
@@ -408,6 +413,7 @@ const AgentMarketplace: React.FC<AgentMarketplaceProps> = ({ className = '' }) =
                       category={nextCategory}
                       searchQuery={searchQuery}
                       verifiedOnly={verifiedOnly}
+                      sort={sort}
                       onSelectAgent={handleAgentSelect}
                       scrollElementRef={scrollContainerRef}
                     />

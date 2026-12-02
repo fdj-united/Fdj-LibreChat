@@ -209,6 +209,8 @@ export const useMarketplaceAgentsInfiniteQuery = (
     limit?: number;
     promoted?: 0 | 1;
     verified?: 0 | 1;
+    sort?: 'updated' | 'usage';
+    usage?: 0 | 1;
     cursor?: string; // For pagination
   },
   config?: UseInfiniteQueryOptions<t.AgentListResponse, unknown>,

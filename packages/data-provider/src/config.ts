@@ -2372,6 +2372,15 @@ export const interfaceSchema = z
       .object({
         use: z.boolean().optional(),
         verification: z.boolean().optional(),
+        /** Days of conversations counted as marketplace usage. Defaults to 30. */
+        usageWindowDays: z.number().int().min(1).max(365).optional(),
+        /** How often a tenant's marketplace usage counts are recomputed. Defaults to 15. */
+        usageRefreshMinutes: z
+          .number()
+          .int()
+          .min(1)
+          .max(24 * 60)
+          .optional(),
       })
       .optional(),
     fileSearch: z.boolean().optional(),
@@ -2480,6 +2489,8 @@ export const interfaceSchema = z
     marketplace: {
       use: false,
       verification: true,
+      usageWindowDays: 30,
+      usageRefreshMinutes: 15,
     },
     mcpServers: {
       use: true,
@@ -3915,6 +3926,10 @@ export enum CacheKeys {
    * Key for admin panel OAuth exchange codes (one-time-use, short TTL).
    */
   ADMIN_OAUTH_EXCHANGE = 'ADMIN_OAUTH_EXCHANGE',
+  /**
+   * Key for the marketplace agent-usage refresh stamp, one entry per tenant.
+   */
+  AGENT_USAGE = 'AGENT_USAGE',
 }
 
 export const AUTH_USER_DOC_BY_ID_PREFIX = 'auth-user-doc-byid';

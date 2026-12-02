@@ -265,6 +265,8 @@ describe('AgentGrid Integration with useGetMarketplaceAgentsQuery', () => {
         category: 'finance',
         search: 'test query',
         limit: 6,
+        usage: 1,
+        sort: 'usage',
       });
     });
 
@@ -275,6 +277,8 @@ describe('AgentGrid Integration with useGetMarketplaceAgentsQuery', () => {
         requiredPermission: 1,
         promoted: 1,
         limit: 6,
+        usage: 1,
+        sort: 'usage',
       });
     });
 
@@ -284,6 +288,36 @@ describe('AgentGrid Integration with useGetMarketplaceAgentsQuery', () => {
       expect(mockUseMarketplaceAgentsInfiniteQuery).toHaveBeenCalledWith({
         requiredPermission: 1,
         limit: 6,
+        usage: 1,
+        sort: 'usage',
+      });
+    });
+
+    it('requests usage order by default and last updated only when that sort is selected', () => {
+      const { rerender } = render(
+        <AgentGrid category="all" searchQuery="" onSelectAgent={mockOnSelectAgent} />,
+      );
+
+      expect(mockUseMarketplaceAgentsInfiniteQuery).toHaveBeenCalledWith({
+        requiredPermission: 1,
+        limit: 6,
+        usage: 1,
+        sort: 'usage',
+      });
+
+      rerender(
+        <AgentGrid
+          category="all"
+          searchQuery=""
+          sort="updated"
+          onSelectAgent={mockOnSelectAgent}
+        />,
+      );
+
+      expect(mockUseMarketplaceAgentsInfiniteQuery).toHaveBeenLastCalledWith({
+        requiredPermission: 1,
+        limit: 6,
+        usage: 1,
       });
     });
 
@@ -294,6 +328,8 @@ describe('AgentGrid Integration with useGetMarketplaceAgentsQuery', () => {
         requiredPermission: 1,
         search: 'test',
         limit: 6,
+        usage: 1,
+        sort: 'usage',
       });
     });
   });

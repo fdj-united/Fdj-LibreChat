@@ -8,7 +8,14 @@ import {
   actionDelimiter,
   isActionTool,
 } from 'librechat-data-provider';
-import type { FilterQuery, Model, ProjectionType, Types } from 'mongoose';
+import type {
+  AnyBulkWriteOperation,
+  FilterQuery,
+  Model,
+  PipelineStage,
+  ProjectionType,
+  Types,
+} from 'mongoose';
 import type { AgentToolResources } from 'librechat-data-provider';
 import type { IAgent, IAclEntry, ActionQuery } from '~/types';
 import { withCodeEnvironmentReference } from './codeEnvironment';
@@ -378,6 +385,7 @@ function isDuplicateVersion(
     '__v',
     'versions',
     'actionsHash',
+    'usage30d',
   ];
 
   const {
@@ -593,6 +601,7 @@ export function createAgentMethods(
     overrides?: Partial<Record<string, unknown>>,
   ) => Promise<IAgent>;
   countPromotedAgents: () => Promise<number>;
+  refreshAgentUsage: (params: { tenantId?: string | null; since: Date }) => Promise<void>;
   addAgentResourceFile: ({
     agent_id,
     tool_resource,
@@ -612,6 +621,8 @@ export function createAgentMethods(
     after,
     includeSkillConfig,
     includeExecutionConfig,
+    sort,
+    includeUsage,
   }: {
     accessibleIds?: Array<Types.ObjectId | string> | null;
     otherParams?: Record<string, unknown>;
@@ -621,6 +632,10 @@ export function createAgentMethods(
     after?: string | null;
     includeSkillConfig?: boolean;
     includeExecutionConfig?: boolean;
+    /** `usage` pages by rolling conversation count. Omitted keeps last-updated order. */
+    sort?: 'updated' | 'usage';
+    /** Include `usage30d` on each row. Implied by `sort: 'usage'`. */
+    includeUsage?: boolean;
   }) => Promise<{
     object: string;
     data: Array<Record<string, unknown>>;
@@ -718,7 +733,8 @@ export function createAgentMethods(
         agentData.skills_enabled = false;
       }
     }
-    const { author: _author, ...versionData } = agentData;
+    const { author: _author, usage30d: _usage30d, ...versionData } = agentData;
+    delete agentData.usage30d;
     const timestamp = new Date();
     const initialAgentData = {
       ...agentData,
@@ -929,7 +945,16 @@ export function createAgentMethods(
     const currentRevision = (currentAgent as (IAgent & { updatedAt: Date }) | null)?.updatedAt;
     if (currentAgent) {
       const currentObject = currentAgent.toObject() as unknown as Record<string, unknown>;
-      const { __v, _id, id: __id, versions, author: _author, ...versionData } = currentObject;
+      delete updateData.usage30d;
+      const {
+        __v,
+        _id,
+        id: __id,
+        versions,
+        author: _author,
+        usage30d: _usage30d,
+        ...versionData
+      } = currentObject;
       const { $push, $pull, $addToSet, $unset, ...directUpdates } = updateData;
 
       /** Self-heal: drop allowlist ids whose skill no longer exists in the
@@ -1427,6 +1452,82 @@ export function createAgentMethods(
   }
 
   /**
+   * Recomputes `usage30d` from conversations started in `[since, now]`.
+   *
+   * A chat counts for `initial_agent_id` when that field is set. Older rows that
+   * never stored it fall back to `agent_id`. Temporary chats and subagent threads
+   * are skipped. The writes leave `updatedAt` alone so the default list order
+   * does not move.
+   */
+  async function refreshAgentUsage({
+    tenantId,
+    since,
+  }: {
+    tenantId?: string | null;
+    since: Date;
+  }): Promise<void> {
+    const Agent = mongoose.models.Agent as Model<IAgent>;
+    const Conversation = mongoose.models.Conversation as Model<unknown>;
+    const tenant = { tenantId: tenantId ?? null };
+    const pipeline: PipelineStage[] = [
+      {
+        $match: {
+          ...tenant,
+          isTemporary: { $ne: true },
+          subagentThread: { $exists: false },
+          createdAt: { $gte: since },
+          $or: [
+            { initial_agent_id: { $type: 'string', $ne: '' } },
+            { initial_agent_id: { $exists: false }, agent_id: { $type: 'string', $ne: '' } },
+          ],
+        },
+      },
+      {
+        $group: {
+          _id: {
+            $cond: [
+              {
+                $and: [
+                  { $eq: [{ $type: '$initial_agent_id' }, 'string'] },
+                  { $ne: ['$initial_agent_id', ''] },
+                ],
+              },
+              '$initial_agent_id',
+              '$agent_id',
+            ],
+          },
+          count: { $sum: 1 },
+        },
+      },
+    ];
+    const counts = await Conversation.aggregate<{ _id: unknown; count: number }>(pipeline);
+    const positive = counts.filter(
+      (row): row is { _id: string; count: number } =>
+        typeof row._id === 'string' && row._id !== '' && row.count > 0,
+    );
+
+    if (positive.length > 0) {
+      const ops: AnyBulkWriteOperation[] = positive.map((row) => ({
+        updateOne: {
+          filter: { id: row._id, ...tenant },
+          update: { $set: { usage30d: row.count } },
+        },
+      }));
+      await tenantSafeBulkWrite(Agent, ops, { timestamps: false });
+    }
+
+    await Agent.updateMany(
+      {
+        ...tenant,
+        id: { $nin: positive.map((row) => row._id) },
+        usage30d: { $ne: 0 },
+      },
+      { $set: { usage30d: 0 } },
+      { timestamps: false },
+    );
+  }
+
+  /**
    * Get agents by accessible IDs with cursor pagination. Pass `accessibleIds: null`
    * only after a management-capability check, with the authenticated tenantId
    * (or null for legacy agents); `[]` and omitted IDs match nothing.
@@ -1440,6 +1541,8 @@ export function createAgentMethods(
     after = null,
     includeSkillConfig = false,
     includeExecutionConfig = false,
+    sort = 'updated',
+    includeUsage = false,
   }: {
     accessibleIds?: Array<Types.ObjectId | string> | null;
     otherParams?: Record<string, unknown>;
@@ -1448,6 +1551,8 @@ export function createAgentMethods(
     after?: string | null;
     includeSkillConfig?: boolean;
     includeExecutionConfig?: boolean;
+    sort?: 'updated' | 'usage';
+    includeUsage?: boolean;
   }): Promise<{
     object: string;
     data: Array<Record<string, unknown>>;
@@ -1457,6 +1562,8 @@ export function createAgentMethods(
     after: string | null;
   }> {
     const Agent = mongoose.models.Agent as Model<IAgent>;
+    const sortByUsage = sort === 'usage';
+    const projectUsage = includeUsage || sortByUsage;
     const isPaginated = limit !== null && limit !== undefined;
     const normalizedLimit = isPaginated
       ? Math.min(Math.max(1, parseInt(String(limit)) || 20), 1000)
@@ -1472,17 +1579,30 @@ export function createAgentMethods(
     if (after) {
       try {
         const cursor = JSON.parse(Buffer.from(after, 'base64').toString('utf8'));
-        const { updatedAt, _id } = cursor;
+        const { updatedAt, usage30d, _id } = cursor;
+        if (sortByUsage && typeof usage30d !== 'number') {
+          throw new Error('missing usage cursor');
+        }
 
-        const cursorCondition = {
-          $or: [
-            { updatedAt: { $lt: new Date(updatedAt) } },
-            {
-              updatedAt: new Date(updatedAt),
-              _id: { $gt: new mongoose.Types.ObjectId(_id) },
-            },
-          ],
-        };
+        const cursorCondition = sortByUsage
+          ? {
+              $or: [
+                { usage30d: { $lt: usage30d } },
+                {
+                  usage30d,
+                  _id: { $gt: new mongoose.Types.ObjectId(_id) },
+                },
+              ],
+            }
+          : {
+              $or: [
+                { updatedAt: { $lt: new Date(updatedAt) } },
+                {
+                  updatedAt: new Date(updatedAt),
+                  _id: { $gt: new mongoose.Types.ObjectId(_id) },
+                },
+              ],
+            };
 
         if (Object.keys(baseQuery).length > 0) {
           baseQuery.$and = [{ ...baseQuery }, cursorCondition];
@@ -1513,6 +1633,10 @@ export function createAgentMethods(
       disable_context_upload: 1,
     };
 
+    if (projectUsage) {
+      projection.usage30d = 1;
+    }
+
     if (includeSkillConfig) {
       projection.skills = 1;
       projection.skills_enabled = 1;
@@ -1533,7 +1657,9 @@ export function createAgentMethods(
       projection['subagents.graphs.agent_ids'] = 1;
     }
 
-    let query = Agent.find(baseQuery, projection).sort({ updatedAt: -1, _id: 1 });
+    let query = Agent.find(baseQuery, projection).sort(
+      sortByUsage ? { usage30d: -1, _id: 1 } : { updatedAt: -1, _id: 1 },
+    );
 
     if (isPaginated && normalizedLimit) {
       query = query.limit(normalizedLimit + 1);
@@ -1553,6 +1679,9 @@ export function createAgentMethods(
         if (agent.author) {
           agent.author = (agent.author as Types.ObjectId).toString();
         }
+        if (projectUsage) {
+          agent.usage30d = typeof agent.usage30d === 'number' ? agent.usage30d : 0;
+        }
         return agent;
       },
     );
@@ -1560,11 +1689,19 @@ export function createAgentMethods(
     let nextCursor: string | null = null;
     if (isPaginated && hasMore && data.length > 0 && normalizedLimit) {
       const lastAgent = agents[normalizedLimit - 1];
+      const lastId = (lastAgent._id as Types.ObjectId).toString();
       nextCursor = Buffer.from(
-        JSON.stringify({
-          updatedAt: (lastAgent.updatedAt as Date).toISOString(),
-          _id: (lastAgent._id as Types.ObjectId).toString(),
-        }),
+        JSON.stringify(
+          sortByUsage
+            ? {
+                usage30d: typeof lastAgent.usage30d === 'number' ? lastAgent.usage30d : 0,
+                _id: lastId,
+              }
+            : {
+                updatedAt: (lastAgent.updatedAt as Date).toISOString(),
+                _id: lastId,
+              },
+        ),
       ).toString('base64');
     }
 
@@ -1669,6 +1806,7 @@ export function createAgentMethods(
     delete revertToVersion.versions;
     delete revertToVersion.author;
     delete revertToVersion.updatedBy;
+    delete revertToVersion.usage30d;
 
     if (overrides) {
       Object.assign(revertToVersion, overrides);
@@ -1786,6 +1924,7 @@ export function createAgentMethods(
     deleteUserAgents,
     revertAgentVersion,
     countPromotedAgents,
+    refreshAgentUsage,
     addAgentResourceFile,
     getListAgentsByAccess,
     getAgentManagementListByAccess,

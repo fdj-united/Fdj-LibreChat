@@ -13,6 +13,7 @@ interface AgentGridProps {
   category: string;
   searchQuery: string;
   verifiedOnly?: boolean;
+  sort?: 'updated' | 'usage';
   onSelectAgent: (agent: t.Agent) => void;
   scrollElementRef?: React.RefObject<HTMLElement>;
 }
@@ -24,6 +25,7 @@ const AgentGrid: React.FC<AgentGridProps> = ({
   category,
   searchQuery,
   verifiedOnly = false,
+  sort = 'usage',
   onSelectAgent,
   scrollElementRef,
 }) => {
@@ -41,10 +43,17 @@ const AgentGrid: React.FC<AgentGridProps> = ({
       limit: number;
       promoted?: 0 | 1;
       verified?: 0 | 1;
+      sort?: 'usage';
+      usage: 1;
     } = {
       requiredPermission: PermissionBits.VIEW, // View permission for marketplace viewing
       limit: 6,
+      usage: 1,
     };
+
+    if (sort === 'usage') {
+      params.sort = 'usage';
+    }
 
     // Handle search
     if (searchQuery) {
@@ -68,7 +77,7 @@ const AgentGrid: React.FC<AgentGridProps> = ({
     }
 
     return params;
-  }, [category, searchQuery, verifiedOnly]);
+  }, [category, searchQuery, verifiedOnly, sort]);
 
   // Use infinite query for marketplace agents
   const {
